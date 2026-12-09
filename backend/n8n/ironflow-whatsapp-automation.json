@@ -1,0 +1,226 @@
+{
+  "name": "IronFlow WhatsApp Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "member-welcome",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        -96
+      ],
+      "id": "edbc9691-668c-41e6-90cd-0ecf1893236b",
+      "name": "Webhook",
+      "webhookId": "2478f564-7a69-41d2-8ad3-3e4179f869fc"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        128
+      ],
+      "id": "f73090ac-b138-4044-97c2-46e33b385f6a",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "http://host.docker.internal:8080/api/members/expiring?days=3",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-KEY",
+              "value": "YOUR_N8N_API_KEY"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        128
+      ],
+      "id": "9c526f06-33c7-473f-8a38-8267d6156b87",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0ca1e397-5188-449d-9523-830edd264d9d",
+              "leftValue": "={{ $json.phone }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        128
+      ],
+      "id": "e402b162-c825-4509-95ac-06c5107fe70f",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "1410488155489601",
+        "recipientPhoneNumber": "=91{{ $json.phone }}",
+        "textBody": "=Hi {{ $json.fullName }}, your {{ $json.planName }} membership at IronFlow expires on {{ $json.expiryDate }}. Renew soon to keep your streak going!",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        128
+      ],
+      "id": "437faff0-3b33-4242-b054-235cbfba9836",
+      "name": "Send message1",
+      "webhookId": "3b00f6ab-8dfd-434a-beaf-a7f3f250d2e3",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "IRF2ZemVMFuMxCba",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "phoneNumberId": "1410488155489601",
+        "recipientPhoneNumber": "=91{{ $json.body.phone.toString().replace(/\\D/g, '').slice(-10) }}",
+        "template": "gym_welcome|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $json.body.gymName }}"
+                  },
+                  {
+                    "text": "={{ $json.body.fullName }}"
+                  },
+                  {
+                    "text": "={{ $json.body.planName }}"
+                  },
+                  {
+                    "text": "={{ $json.body.expiryDate }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        -96
+      ],
+      "id": "4a6dcb9d-da18-40fa-9025-a8b35a914f10",
+      "name": "Send template",
+      "webhookId": "6d722778-7580-4ce9-9717-c2df03980b7f",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "IRF2ZemVMFuMxCba",
+          "name": "WhatsApp account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Send template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "c4180a0c-98a9-4eaf-ab55-c445754adfcd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7ef6b47eb62db6e78fcd89b77a087fd5e2652a5ddc8013cacc29095bdb670801"
+  },
+  "nodeGroups": [],
+  "id": "7lFfHZOFGZp4NUUl",
+  "tags": []
+}
