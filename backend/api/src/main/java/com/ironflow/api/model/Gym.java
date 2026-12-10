@@ -7,6 +7,9 @@ import java.time.LocalDateTime;
 @Table(name = "gyms")
 public class Gym {
 
+    /** Name of the platform workspace that owns the seeded super-admin. */
+    public static final String HQ_NAME = "IronFlow HQ";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -17,7 +20,9 @@ public class Gym {
     @Column(nullable = false)
     private String ownerName;
 
-    @Column(nullable = false, unique = true)
+    // Nullable: gyms auto-provisioned by Google sign-in have no phone until the owner adds one.
+    // UNIQUE still applies to real numbers (MySQL/TiDB allow many NULLs in a unique index).
+    @Column(unique = true)
     private String phone;
 
     private LocalDateTime createdAt = LocalDateTime.now();

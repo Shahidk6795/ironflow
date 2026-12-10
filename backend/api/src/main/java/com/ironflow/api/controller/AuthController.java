@@ -1,6 +1,7 @@
 package com.ironflow.api.controller;
 
 import com.ironflow.api.dto.AuthResponse;
+import com.ironflow.api.dto.GoogleLoginRequest;
 import com.ironflow.api.dto.LoginRequest;
 import com.ironflow.api.dto.RegisterGymRequest;
 import com.ironflow.api.exception.DuplicateResourceException;
@@ -9,11 +10,13 @@ import com.ironflow.api.model.Gym;
 import com.ironflow.api.repository.AdminUserRepository;
 import com.ironflow.api.repository.GymRepository;
 import com.ironflow.api.security.JwtUtil;
+import com.ironflow.api.service.GoogleAuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,9 +32,15 @@ public class AuthController {
     private final GymRepository gymRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final GoogleAuthService googleAuthService;
 
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        // Google-only accounts have no password: answer 401 like any wrong password, never a 500
+        adminUserRepository.findByUsername(request.username())
+                .filter(u -> !u.hasPassword())
+                .ifPresent(u -> { throw new BadCredentialsException("Invalid username or password"); });
+
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.username(), request.password())
         );
@@ -41,6 +50,11 @@ public class AuthController {
 
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole(), gym.getId(), gym.getName());
         return ResponseEntity.ok(new AuthResponse(token, user.getUsername(), user.getRole(), gym.getId(), gym.getName()));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<AuthResponse> googleLogin(@Valid @RequestBody GoogleLoginRequest request) {
+        return ResponseEntity.ok(googleAuthService.signIn(request.idToken()));
     }
 
     @PostMapping("/register-gym")

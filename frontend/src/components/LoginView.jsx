@@ -1,5 +1,8 @@
 import { useState } from "react";
+import { GoogleLogin } from "@react-oauth/google";
 import api from "../api/client";
+
+const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID);
 
 export default function LoginView({ onLogin }) {
   const [mode, setMode] = useState("LOGIN"); // "LOGIN" | "REGISTER"
@@ -67,6 +70,28 @@ export default function LoginView({ onLogin }) {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    const idToken = credentialResponse?.credential;
+    if (!idToken) {
+      setError("Google did not return a sign-in token. Please try again.");
+      return;
+    }
+    setError("");
+    setFieldErrors({});
+    setSubmitting(true);
+    try {
+      const { data } = await api.post("/auth/google", { idToken });
+      persistAndEnter(data);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Google sign-in failed. Check that the backend is running."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const switchMode = (nextMode) => {
     setMode(nextMode);
     setError("");
@@ -113,6 +138,25 @@ export default function LoginView({ onLogin }) {
         {error && (
           <div className="mb-4 px-3 py-2 text-sm text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded">
             {error}
+          </div>
+        )}
+
+        {GOOGLE_ENABLED && (
+          <div className="mb-5">
+            <div className={`flex justify-center ${submitting ? "opacity-50 pointer-events-none" : ""}`}>
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError("Google sign-in was cancelled or failed.")}
+                text="continue_with"
+                shape="rectangular"
+                width="300"
+              />
+            </div>
+            <div className="flex items-center gap-3 mt-5 text-xs uppercase tracking-wide text-[#71717A]">
+              <span className="flex-1 h-px bg-[#E4E2DC]" />
+              or
+              <span className="flex-1 h-px bg-[#E4E2DC]" />
+            </div>
           </div>
         )}
 

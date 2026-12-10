@@ -45,6 +45,8 @@ services:
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       N8N_WELCOME_WEBHOOK_URL: http://n8n:5678/webhook/member-welcome
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-}
     ports:
       # Bound to localhost only; the public entry point is the frontend, which proxies /api
       - "127.0.0.1:8080:8080"
@@ -54,6 +56,7 @@ services:
       context: ./frontend
       args:
         VITE_API_BASE_URL: /api
+        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     container_name: ironflow-frontend
     restart: unless-stopped
     depends_on:
@@ -72,11 +75,15 @@ services:
       # Keeps stored credentials (WhatsApp token) decryptable if the container is recreated
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
       WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      # Read by the workflow's HTTP Request node as {{ $env.N8N_API_KEY }}
+      N8N_API_KEY: ${N8N_API_KEY:-change-me-in-production}
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
     ports:
       # Editor UI: localhost only. Put it behind a reverse proxy + auth if you expose it.
       - "127.0.0.1:5678:5678"
     volumes:
       - ironflow_n8n_data:/home/node/.n8n
+      - ./backend/n8n:/workflows:ro
 
 volumes:
   ironflow_mysql_data:

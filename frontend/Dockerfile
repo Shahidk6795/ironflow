@@ -7,6 +7,9 @@ COPY . .
 # Vite inlines this at build time. "/api" = same-origin, proxied to the API by nginx.
 ARG VITE_API_BASE_URL=/api
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# Optional Google sign-in client id (empty = button hidden)
+ARG VITE_GOOGLE_CLIENT_ID=
+ENV VITE_GOOGLE_CLIENT_ID=$VITE_GOOGLE_CLIENT_ID
 RUN npm run build
 
 # Stage 2: Serve with nginx (unprivileged, listens on 8080)

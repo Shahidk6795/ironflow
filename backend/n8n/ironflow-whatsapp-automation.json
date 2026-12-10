@@ -44,7 +44,7 @@
           "parameters": [
             {
               "name": "X-API-KEY",
-              "value": "YOUR_N8N_API_KEY"
+              "value": "={{ $env.N8N_API_KEY }}"
             }
           ]
         },
@@ -95,11 +95,31 @@
     },
     {
       "parameters": {
-        "operation": "send",
-        "phoneNumberId": "1410488155489601",
-        "recipientPhoneNumber": "=91{{ $json.phone }}",
-        "textBody": "=Hi {{ $json.fullName }}, your {{ $json.planName }} membership at IronFlow expires on {{ $json.expiryDate }}. Renew soon to keep your streak going!",
-        "additionalFields": {}
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
+        "recipientPhoneNumber": "=91{{ $json.phone.toString().replace(/\\D/g, '').slice(-10) }}",
+        "template": "gym_renewal_reminder|en",
+        "components": {
+          "component": [
+            {
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "text": "={{ $json.gymName }}"
+                  },
+                  {
+                    "text": "={{ $json.fullName }}"
+                  },
+                  {
+                    "text": "={{ $json.planName }}"
+                  },
+                  {
+                    "text": "={{ $json.expiryDate }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
       },
       "type": "n8n-nodes-base.whatsApp",
       "typeVersion": 1.1,
@@ -108,18 +128,18 @@
         128
       ],
       "id": "437faff0-3b33-4242-b054-235cbfba9836",
-      "name": "Send message1",
+      "name": "Send reminder template",
       "webhookId": "3b00f6ab-8dfd-434a-beaf-a7f3f250d2e3",
       "credentials": {
         "whatsAppApi": {
-          "id": "IRF2ZemVMFuMxCba",
+          "id": "YOUR_WHATSAPP_CREDENTIAL_ID",
           "name": "WhatsApp account"
         }
       }
     },
     {
       "parameters": {
-        "phoneNumberId": "1410488155489601",
+        "phoneNumberId": "YOUR_WHATSAPP_PHONE_NUMBER_ID",
         "recipientPhoneNumber": "=91{{ $json.body.phone.toString().replace(/\\D/g, '').slice(-10) }}",
         "template": "gym_welcome|en",
         "components": {
@@ -156,7 +176,7 @@
       "webhookId": "6d722778-7580-4ce9-9717-c2df03980b7f",
       "credentials": {
         "whatsAppApi": {
-          "id": "IRF2ZemVMFuMxCba",
+          "id": "YOUR_WHATSAPP_CREDENTIAL_ID",
           "name": "WhatsApp account"
         }
       }
@@ -201,7 +221,7 @@
       "main": [
         [
           {
-            "node": "Send message1",
+            "node": "Send reminder template",
             "type": "main",
             "index": 0
           }
@@ -209,7 +229,7 @@
       ]
     }
   },
-  "active": true,
+  "active": false,
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",

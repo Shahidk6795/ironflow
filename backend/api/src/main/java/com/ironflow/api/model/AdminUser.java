@@ -18,8 +18,17 @@ public class AdminUser {
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = false)
+    /** Null for accounts that sign in only through Google (authProvider = GOOGLE). */
     private String password;
+
+    /** Verified Google e-mail (lower-case). Null for legacy local accounts. */
+    @Column(unique = true)
+    private String email;
+
+    /** "LOCAL" (username + password) or "GOOGLE". Null on rows created before this column existed = LOCAL. */
+    @Column(length = 20)
+    @Builder.Default
+    private String authProvider = "LOCAL";
 
     @Column(nullable = false)
     private String role; // ADMIN
@@ -27,4 +36,8 @@ public class AdminUser {
     @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "gym_id", nullable = false)
     private Gym gym;
+
+    public boolean hasPassword() {
+        return password != null && !password.isBlank();
+    }
 }

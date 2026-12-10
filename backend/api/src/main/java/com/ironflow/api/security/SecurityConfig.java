@@ -1,5 +1,6 @@
 package com.ironflow.api.security;
 
+import com.ironflow.api.model.AdminUser;
 import com.ironflow.api.repository.AdminUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -62,6 +63,8 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> adminUserRepository.findByUsername(username)
+                // Google-only accounts have no password: treat as "bad credentials", never a 500
+                .filter(AdminUser::hasPassword)
                 .map(u -> User.builder()
                         .username(u.getUsername())
                         .password(u.getPassword())

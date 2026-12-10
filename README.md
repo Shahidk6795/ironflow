@@ -37,23 +37,31 @@ Stop with `docker compose down` (data is kept in volumes). `docker compose down 
 
 ### Set up the WhatsApp automation
 
-1. Open n8n and **Import from file**: `backend/n8n/ironflow-whatsapp-automation.json`.
-2. Create/select the **WhatsApp account** credential (Meta Cloud API token) and set your own
-   `phoneNumberId` on both WhatsApp nodes.
-3. In the **HTTP Request** node, replace `YOUR_N8N_API_KEY` with the `N8N_API_KEY` value from `.env`.
-4. **Activate** the workflow. Only active workflows answer the `member-welcome` webhook the API calls.
+```bash
+docker compose exec n8n n8n import:workflow --input=/workflows/ironflow-whatsapp-automation.json
+```
+
+The workflow reads `N8N_API_KEY` from the container environment, so there is nothing to edit in the JSON.
+Then, in n8n (http://localhost:5678), you only need to:
+
+1. Open the workflow and, on both WhatsApp nodes, attach your Meta WhatsApp credential and set your
+   `phoneNumberId` (the file ships with `YOUR_WHATSAPP_CREDENTIAL_ID` / `YOUR_WHATSAPP_PHONE_NUMBER_ID`).
+2. **Activate** the workflow. It is imported inactive; only an active workflow answers the
+   `member-welcome` webhook the API calls.
+
+Re-running the import command overwrites the workflow, so re-attach the credential afterwards.
 
 What it does:
 
 - **Welcome:** when a member is created, the API calls the n8n webhook (after the DB commit) and n8n sends the
-  `gym_welcome` WhatsApp template.
+  `gym_welcome` template.
 - **Expiry reminder:** every day at 09:00 n8n calls `GET /api/members/expiring?days=3` (authenticated with
-  `X-API-KEY`) and messages members expiring in exactly 3 days. The API-key call spans **all gyms** by design.
+  `X-API-KEY`) and sends the `gym_renewal_reminder` template to members expiring in exactly 3 days. This call
+  spans **all gyms** by design. Phone numbers are normalized to the last 10 digits with a `91` prefix.
 
-> **WhatsApp rule:** the reminder node sends a free-form text message. Meta only allows free-form messages
-> inside a 24-hour window after the customer last wrote to you; a business-initiated reminder must use an
-> **approved template**. Create a template (e.g. `gym_expiry_reminder`) in Meta Business Manager and switch
-> that node from "Send message" to "Send template", like the welcome node, or reminders will be rejected.
+> **Templates:** WhatsApp only allows business-initiated messages through **approved templates**. Create and
+> get approved in Meta Business Manager, language `en`, each with 4 body variables in this order:
+> `gym_welcome` and `gym_renewal_reminder` → `{{1}}` gym name, `{{2}}` member name, `{{3}}` plan, `{{4}}` expiry date.
 
 ## Local development
 
@@ -72,6 +80,35 @@ cp .env.example .env.local
 npm ci && npm run dev
 ```
 
+## Google sign-in (optional)
+
+Users can sign in with "Continue with Google". The browser gets a Google **ID token**, the API verifies it
+(signature, expiry, and that it was issued for *your* client id, with a verified e-mail) and returns the same
+IronFlow JWT as password login, so roles and tenant isolation are unchanged.
+
+1. In Google Cloud Console create an OAuth client of type **Web application** and add your site origins
+   (e.g. `http://localhost:5173`, `http://localhost:3000`, your Vercel domain) under **Authorized JavaScript origins**.
+2. Set the client id in the API (`GOOGLE_CLIENT_ID`) and in the frontend (`VITE_GOOGLE_CLIENT_ID`, same value; with
+   Docker Compose the single `GOOGLE_CLIENT_ID` in `.env` feeds both). Leave it empty to disable Google sign-in.
+3. The first sign-in with a Google account auto-creates a gym ("<Name>'s Gym") and an `ADMIN` user whose
+   username is the e-mail; later sign-ins return the same gym. Google-only accounts have no password, so
+   password login for them returns 401.
+4. **Super-admin e-mail (optional):** set `SUPER_ADMIN_EMAIL` to the Google address of the platform owner. That
+   verified address always signs in as `SUPER_ADMIN` (case-insensitive): an existing `ADMIN` row is upgraded in
+   place, otherwise the user is created under the "IronFlow HQ" workspace. On startup the same e-mail is also linked
+   to the seeded `ADMIN_USERNAME` account (unless another user already owns it), so that account can use Google too.
+   Anyone who controls that Google account becomes super-admin, so use an account protected with 2-step verification.
+5. A Google sign-in whose e-mail equals the username of an existing **password** account is refused (409), never
+   auto-linked, because anyone can register a username that looks like someone else's e-mail.
+
+**Existing databases:** Hibernate adds the new `email` and `auth_provider` columns itself, but it will not make
+existing `NOT NULL` columns nullable. Run once:
+
+```sql
+ALTER TABLE gyms MODIFY phone VARCHAR(255) NULL;
+ALTER TABLE admin_users MODIFY password VARCHAR(255) NULL;
+```
+
 ## Configuration
 
 All settings are environment variables. The root `.env` feeds Docker Compose; `backend/api/.env` feeds local runs.
@@ -85,6 +122,8 @@ All settings are environment variables. The root `.env` feeds Docker Compose; `b
 | `N8N_ENCRYPTION_KEY`              | yes      | Encrypts n8n's stored credentials. Back it up.                            |
 | `TZ`                              | no       | Gym timezone (default `Asia/Kolkata`). Expiry is a calendar date in this zone. |
 | `CORS_ALLOWED_ORIGINS`            | no       | Only needed if the UI is served from a different origin than the API      |
+| `SUPER_ADMIN_EMAIL`               | no       | Google e-mail that signs in as platform `SUPER_ADMIN`                      |
+| `GOOGLE_CLIENT_ID`                | no       | Enables Google sign-in (also `VITE_GOOGLE_CLIENT_ID` for the frontend build) |
 | `JPA_DDL_AUTO`                    | no       | `update` (default) auto-migrates the schema; see "Before production"      |
 
 ## Architecture notes
@@ -105,6 +144,7 @@ All settings are environment variables. The root `.env` feeds Docker Compose; `b
 | Method & path                            | Access                         |
 | ---------------------------------------- | ------------------------------ |
 | `POST /api/auth/login`                   | public                         |
+| `POST /api/auth/google`                  | public (rate-limited)          |
 | `POST /api/auth/register-gym`            | public (rate-limited)          |
 | `GET/POST /api/members`                  | ADMIN, SUPER_ADMIN             |
 | `PUT/DELETE /api/members/{id}`           | ADMIN, SUPER_ADMIN             |
