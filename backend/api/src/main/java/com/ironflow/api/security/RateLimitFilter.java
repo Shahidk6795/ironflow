@@ -14,11 +14,22 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * Fixed-window, per-IP rate limiter for the public /api/auth/** endpoints.
+ *
+ * The client IP is request.getRemoteAddr(). Behind a reverse proxy, Tomcat's remote-ip
+ * handling (server.forward-headers-strategy=native) rewrites it from X-Forwarded-For
+ * only when the proxy is trusted, so clients cannot spoof it with their own header.
+ *
+ * State is in-memory and per instance. Run a shared limiter (gateway / Redis) if you
+ * scale the API horizontally.
+ */
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_AUTH_REQUESTS_PER_MINUTE = 15;
     private static final long WINDOW_SECONDS = 60;
+    private static final int CLEANUP_THRESHOLD = 10_000;
 
     private record Window(long windowStartEpochSec, AtomicInteger count) {}
 
@@ -31,8 +42,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
 
         if (request.getRequestURI().startsWith("/api/auth/")) {
-            String clientIp = extractClientIp(request);
+            String clientIp = request.getRemoteAddr();
             long now = Instant.now().getEpochSecond();
+
+            if (ipWindows.size() > CLEANUP_THRESHOLD) {
+                ipWindows.entrySet().removeIf(e -> now - e.getValue().windowStartEpochSec() >= WINDOW_SECONDS);
+            }
 
             Window window = ipWindows.compute(clientIp, (ip, existing) -> {
                 if (existing == null || now - existing.windowStartEpochSec() >= WINDOW_SECONDS) {
@@ -51,13 +66,5 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
-    }
-
-    private String extractClientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

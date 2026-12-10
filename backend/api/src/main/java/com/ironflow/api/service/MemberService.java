@@ -12,14 +12,18 @@ import com.ironflow.api.repository.PaymentRepository;
 import com.ironflow.api.security.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.client.RestClient;
 
 import java.net.http.HttpClient;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
@@ -29,19 +33,32 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MemberService {
 
+    private static final String DEFAULT_PAYMENT_MODE = "UPI";
+
     private final MemberRepository memberRepository;
     private final PaymentRepository paymentRepository;
     private final GymRepository gymRepository;
-    private final RestClient restClient = RestClient.builder()
-            .requestFactory(new JdkClientHttpRequestFactory(
-                    HttpClient.newBuilder()
-                            .version(HttpClient.Version.HTTP_1_1)
-                            .build()
-            ))
-            .build();
+
+    private RestClient restClient;
 
     @Value("${ironflow.n8n.welcome-webhook-url}")
     private String welcomeWebhookUrl;
+
+    @Value("${ironflow.n8n.webhook-timeout-ms:3000}")
+    private long webhookTimeoutMs;
+
+    @PostConstruct
+    void initWebhookClient() {
+        Duration timeout = Duration.ofMillis(webhookTimeoutMs);
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder()
+                        .version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(timeout)
+                        .build()
+        );
+        requestFactory.setReadTimeout(timeout);
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+    }
 
     private Long requireGymId() {
         Long gymId = TenantContext.getGymId();
@@ -104,12 +121,12 @@ public class MemberService {
                 .planName(savedMember.getPlanName())
                 .amount(savedMember.getAmountPaid())
                 .paymentDate(startDate)
-                .paymentMode("UPI")
+                .paymentMode(normalizePaymentMode(request.paymentMode()))
                 .type("NEW_JOINING")
                 .build());
 
         MemberResponse response = MemberResponse.from(savedMember);
-        triggerWelcomeWebhook(response);
+        triggerWelcomeWebhookAfterCommit(response);
         return response;
     }
 
@@ -160,16 +177,12 @@ public class MemberService {
         member.setExpiryDate(request.newExpiryDate());
         Member updatedMember = memberRepository.save(member);
 
-        String mode = (request.paymentMode() != null && !request.paymentMode().isBlank())
-                ? request.paymentMode().trim().toUpperCase()
-                : "UPI";
-
         paymentRepository.save(Payment.builder()
                 .member(updatedMember)
                 .planName(request.planName().trim())
                 .amount(request.amountPaid())
                 .paymentDate(LocalDate.now())
-                .paymentMode(mode)
+                .paymentMode(normalizePaymentMode(request.paymentMode()))
                 .type("RENEWAL")
                 .build());
 
@@ -204,6 +217,28 @@ public class MemberService {
         double totalRevenue = paymentRepository.sumTotalRevenueByGym(gymId);
 
         return new DashboardStatsResponse(total, active, expired, expiringSoon, monthlyRevenue, totalRevenue);
+    }
+
+    private String normalizePaymentMode(String raw) {
+        return (raw != null && !raw.isBlank()) ? raw.trim().toUpperCase() : DEFAULT_PAYMENT_MODE;
+    }
+
+    /**
+     * Fires the welcome webhook only once the member is actually committed, so n8n never
+     * messages someone whose registration was rolled back, and a slow n8n cannot hold the
+     * database transaction open.
+     */
+    private void triggerWelcomeWebhookAfterCommit(MemberResponse member) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    triggerWelcomeWebhook(member);
+                }
+            });
+        } else {
+            triggerWelcomeWebhook(member);
+        }
     }
 
     private void triggerWelcomeWebhook(MemberResponse member) {

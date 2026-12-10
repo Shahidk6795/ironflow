@@ -1,21 +1,25 @@
-# Environment & Secrets
+# Secrets / local config
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.pem
+*.p12
 
-# Backend (Java / Maven)
-backend/api/target/
+# Backend (Maven / Java)
+target/
 *.class
-*.jar
 *.log
+HELP.md
 
-# Frontend (Node / Vite)
-frontend/node_modules/
-frontend/dist/
+# Frontend (Node)
+node_modules/
+dist/
+.vite/
+npm-debug.log*
 
-# IDE & OS
-.vscode/
+# IDEs / OS
 .idea/
+.vscode/
 *.iml
 .DS_Store
 Thumbs.db

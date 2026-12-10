@@ -1,26 +1,13 @@
 import { useState } from "react";
 import api from "../api/client";
-
-const PLAN_OPTIONS = [
-  { name: "Monthly", months: 1, price: 1500 },
-  { name: "Quarterly", months: 3, price: 4000 },
-  { name: "Half-Yearly", months: 6, price: 7500 },
-  { name: "Annual", months: 12, price: 13000 },
-];
-
-function computeNextExpiry(currentExpiry, months) {
-  const today = new Date();
-  const existing = currentExpiry ? new Date(currentExpiry) : today;
-  const base = existing > today ? existing : today;
-  base.setMonth(base.getMonth() + months);
-  return base.toISOString().split("T")[0];
-}
+import { PLAN_OPTIONS } from "../constants";
+import { nextExpiryISO } from "../utils/dates";
 
 export default function RenewModal({ member, onClose, onRenewed }) {
   const [form, setForm] = useState({
     planName: "Quarterly",
     amountPaid: 4000,
-    newExpiryDate: computeNextExpiry(member.expiryDate, 3),
+    newExpiryDate: nextExpiryISO(member.expiryDate, 3),
     paymentMode: "UPI",
   });
   const [error, setError] = useState("");
@@ -33,7 +20,7 @@ export default function RenewModal({ member, onClose, onRenewed }) {
       ...prev,
       planName: plan.name,
       amountPaid: plan.price,
-      newExpiryDate: computeNextExpiry(member.expiryDate, plan.months),
+      newExpiryDate: nextExpiryISO(member.expiryDate, plan.months),
     }));
   };
 

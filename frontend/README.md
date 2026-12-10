@@ -1,16 +1,37 @@
-# React + Vite
+# IronFlow Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React 19 + Vite 8 + Tailwind CSS 4 single-page app for gym front-desk staff and the platform super-admin.
 
-Currently, two official plugins are available:
+See the [root README](../README.md) for the full-stack setup. This file covers the frontend only.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Scripts
 
-## React Compiler
+| Command           | What it does                                  |
+| ----------------- | --------------------------------------------- |
+| `npm run dev`     | Dev server with HMR on http://localhost:5173  |
+| `npm run build`   | Production bundle into `dist/`                |
+| `npm run preview` | Serve the production bundle locally           |
+| `npm run lint`    | ESLint                                        |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Configuration
 
-## Expanding the ESLint configuration
+Copy `.env.example` to `.env.local`. The only setting is `VITE_API_BASE_URL` (must end in `/api`).
+It is inlined at **build time**, so changing it requires a rebuild.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Structure
+
+```
+src/
+├── api/client.js          axios instance; attaches the JWT from localStorage
+├── components/            LoginView, MemberDrawer, RenewModal, PaymentsDrawer
+├── utils/dates.js         local-calendar date helpers (never use toISOString() for dates)
+├── constants.js           plan options and payment modes
+└── App.jsx                shell, dashboard stats, members ledger, platform gyms view
+```
+
+## Deployment
+
+- **Docker / Compose:** the `Dockerfile` builds the bundle and serves it with nginx, which also proxies
+  `/api` to the API container, so the browser stays same-origin.
+- **Vercel / static hosting:** set `VITE_API_BASE_URL` to the public API URL and add that site's origin
+  to the API's `CORS_ALLOWED_ORIGINS`. `vercel.json` already contains the SPA rewrite and security headers.

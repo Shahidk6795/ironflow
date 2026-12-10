@@ -1,0 +1,6 @@
+# Dev-only override: publishes MySQL on localhost so the API can run from your IDE / `./mvnw spring-boot:run`.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d mysql
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3306:3306"

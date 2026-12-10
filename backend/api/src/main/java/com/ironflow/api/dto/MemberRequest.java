@@ -25,5 +25,9 @@ public record MemberRequest(
         LocalDate startDate,
 
         @NotNull(message = "Expiry date is required")
-        LocalDate expiryDate
+        LocalDate expiryDate,
+
+        // Optional, used only when creating a member (defaults to UPI)
+        @Pattern(regexp = "^(?i)(UPI|CASH|CARD)$", message = "Payment mode must be UPI, CASH or CARD")
+        String paymentMode
 ) {}

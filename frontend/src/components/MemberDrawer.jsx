@@ -1,18 +1,7 @@
 import { useState } from "react";
 import api from "../api/client";
-
-const PLAN_OPTIONS = [
-  { name: "Monthly", months: 1, price: 1500 },
-  { name: "Quarterly", months: 3, price: 4000 },
-  { name: "Half-Yearly", months: 6, price: 7500 },
-  { name: "Annual", months: 12, price: 13000 },
-];
-
-function addMonths(months) {
-  const d = new Date();
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().split("T")[0];
-}
+import { PAYMENT_MODES, PLAN_OPTIONS } from "../constants";
+import { addMonthsFromTodayISO, todayISO } from "../utils/dates";
 
 export default function MemberDrawer({ member, onClose, onSaved }) {
   const isEdit = Boolean(member);
@@ -23,8 +12,9 @@ export default function MemberDrawer({ member, onClose, onSaved }) {
     email: member?.email || "",
     planName: member?.planName || "Quarterly",
     amountPaid: member?.amountPaid ?? 4000,
-    startDate: member?.startDate || new Date().toISOString().split("T")[0],
-    expiryDate: member?.expiryDate || addMonths(3),
+    startDate: member?.startDate || todayISO(),
+    expiryDate: member?.expiryDate || addMonthsFromTodayISO(3),
+    paymentMode: "UPI",
   });
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState("");
@@ -36,7 +26,7 @@ export default function MemberDrawer({ member, onClose, onSaved }) {
       ...prev,
       planName,
       amountPaid: plan ? plan.price : prev.amountPaid,
-      expiryDate: plan && !isEdit ? addMonths(plan.months) : prev.expiryDate,
+      expiryDate: plan && !isEdit ? addMonthsFromTodayISO(plan.months) : prev.expiryDate,
     }));
   };
 
@@ -208,6 +198,28 @@ export default function MemberDrawer({ member, onClose, onSaved }) {
               />
             </div>
           </div>
+
+          {!isEdit && (
+            <div>
+              <label className="block text-xs font-medium uppercase tracking-wide text-[#52525B] mb-1">
+                Payment Mode
+              </label>
+              <select
+                value={form.paymentMode}
+                onChange={(e) => setForm({ ...form, paymentMode: e.target.value })}
+                className="w-full px-3 py-2 text-sm bg-white border border-[#D4D2CC] rounded focus:outline-none focus:border-[#18181B]"
+              >
+                {PAYMENT_MODES.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.paymentMode && (
+                <p className="text-xs text-[#991B1B] mt-1">{fieldErrors.paymentMode}</p>
+              )}
+            </div>
+          )}
 
           <div className="pt-4 border-t border-[#E4E2DC] flex justify-end gap-2">
             <button

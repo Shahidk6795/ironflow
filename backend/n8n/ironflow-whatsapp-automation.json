@@ -38,7 +38,7 @@
     },
     {
       "parameters": {
-        "url": "http://host.docker.internal:8080/api/members/expiring?days=3",
+        "url": "http://api:8080/api/members/expiring?days=3",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -217,8 +217,7 @@
   },
   "versionId": "c4180a0c-98a9-4eaf-ab55-c445754adfcd",
   "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "7ef6b47eb62db6e78fcd89b77a087fd5e2652a5ddc8013cacc29095bdb670801"
+    "templateCredsSetupCompleted": true
   },
   "nodeGroups": [],
   "id": "7lFfHZOFGZp4NUUl",

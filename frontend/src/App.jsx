@@ -97,7 +97,7 @@ export default function App() {
         if (err.response?.status === 401 || err.response?.status === 403) {
           handleLogout();
         } else {
-          setError("Cannot reach Spring Boot backend on http://localhost:8080.");
+          setError("Cannot reach the IronFlow API. Check that the backend is running.");
         }
       })
       .finally(() => {
@@ -138,7 +138,7 @@ export default function App() {
 
   const handleDelete = async (member) => {
     const confirmed = window.confirm(
-      `Delete ${member.fullName} (#${member.id}) and all linked payment records?`
+      `Remove ${member.fullName} (#${member.id}) from the directory? Their payment history is kept for your revenue records.`
     );
     if (!confirmed) return;
     try {

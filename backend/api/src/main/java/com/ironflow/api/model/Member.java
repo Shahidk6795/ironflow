@@ -5,9 +5,12 @@ import lombok.*;
 import java.time.LocalDate;
 
 @Entity
+// Phone uniqueness is enforced per gym among NON-deleted members in MemberService.
+// A DB-level unique constraint on (gym_id, phone) would break soft delete: a deleted
+// member's row would block re-registering the same phone number.
 @Table(
         name = "members",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"gym_id", "phone"})
+        indexes = @Index(name = "idx_members_gym_phone", columnList = "gym_id, phone")
 )
 @Data
 @NoArgsConstructor

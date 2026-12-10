@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 
 @Component
@@ -34,7 +36,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             // 1. Allow n8n automation calls with X-API-KEY header
             String apiKeyHeader = request.getHeader("X-API-KEY");
-            if (apiKeyHeader != null && apiKeyHeader.equals(n8nApiKey)) {
+            if (isValidApiKey(apiKeyHeader)) {
                 var auth = new UsernamePasswordAuthenticationToken(
                         "n8n-automation",
                         null,
@@ -73,5 +75,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         } finally {
             TenantContext.clear();
         }
+    }
+
+    /**
+     * Constant-time comparison. A blank configured key never matches, so an empty
+     * N8N_API_KEY cannot be bypassed by sending an empty X-API-KEY header.
+     */
+    private boolean isValidApiKey(String provided) {
+        if (provided == null || provided.isBlank() || n8nApiKey == null || n8nApiKey.isBlank()) {
+            return false;
+        }
+        return MessageDigest.isEqual(
+                provided.getBytes(StandardCharsets.UTF_8),
+                n8nApiKey.getBytes(StandardCharsets.UTF_8));
     }
 }
